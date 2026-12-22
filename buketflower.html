@@ -1,0 +1,1480 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Digital flowers &amp; chocolate — made of code</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #000;
+    color: #e6e6e6;
+    overflow: hidden;
+    font-family: ui-monospace, Consolas, "Cascadia Mono", "Courier New", monospace;
+    transition: background 0.8s ease;
+  }
+  body.dreamy {
+    background: radial-gradient(circle at 50% 42%, #26143d 0%, #120822 48%, #04020a 100%);
+  }
+  body.dreamy.choco-mode {
+    background: radial-gradient(circle at 50% 42%, #331c12 0%, #170b07 50%, #050202 100%);
+  }
+  #glow-bg {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.9s ease, background 0.9s ease;
+    background:
+      radial-gradient(circle at 46% 38%, rgba(255, 130, 195, 0.16) 0%, rgba(160, 100, 255, 0.08) 32%, transparent 65%),
+      radial-gradient(circle at 60% 58%, rgba(110, 180, 255, 0.11) 0%, transparent 55%);
+    animation: dreamyPulse 7s ease-in-out infinite alternate;
+  }
+  body.dreamy.choco-mode #glow-bg {
+    background:
+      radial-gradient(circle at 46% 38%, rgba(255, 190, 110, 0.18) 0%, rgba(185, 105, 55, 0.09) 34%, transparent 65%),
+      radial-gradient(circle at 60% 58%, rgba(255, 140, 120, 0.10) 0%, transparent 55%);
+  }
+  body.dreamy #glow-bg { opacity: 1; }
+  @keyframes dreamyPulse {
+    0% { transform: scale(1) translateY(0px); filter: brightness(0.95); }
+    100% { transform: scale(1.06) translateY(-10px); filter: brightness(1.15); }
+  }
+  #gl {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+    transition: filter 0.6s ease;
+  }
+  body.dreamy #gl {
+    filter: saturate(1.12) contrast(1.03);
+  }
+  #controls {
+    position: fixed;
+    left: 50%;
+    bottom: 18px;
+    transform: translateX(-50%);
+    max-width: calc(100vw - 24px);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 7px;
+    align-items: center;
+    padding: 8px 12px;
+    border-radius: 22px;
+    background: rgba(14, 12, 22, 0.65);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+    font-size: 12px;
+    z-index: 10;
+    transition: opacity 0.3s ease, transform 0.3s ease;
+  }
+  #controls.hidden {
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, 16px);
+  }
+  #controls button {
+    background: rgba(255, 255, 255, 0.08);
+    color: #eee;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 999px;
+    padding: 6px 11px;
+    cursor: pointer;
+    font: inherit;
+    transition: background 0.2s, border-color 0.2s, transform 0.12s, box-shadow 0.2s;
+    white-space: nowrap;
+  }
+  #controls button:hover {
+    background: rgba(255, 255, 255, 0.16);
+    border-color: rgba(255, 255, 255, 0.32);
+  }
+  #controls button:active {
+    transform: scale(0.96);
+  }
+  #controls button.active {
+    background: rgba(235, 130, 200, 0.28);
+    border-color: rgba(255, 175, 228, 0.65);
+    color: #fff;
+    box-shadow: 0 0 14px rgba(235, 130, 200, 0.32);
+  }
+  #controls button.choco-active {
+    background: rgba(215, 145, 70, 0.34);
+    border-color: rgba(255, 205, 130, 0.72);
+    color: #fff5e4;
+    box-shadow: 0 0 14px rgba(225, 155, 75, 0.36);
+  }
+  .sep {
+    width: 1px;
+    height: 18px;
+    background: rgba(255, 255, 255, 0.16);
+    margin: 0 2px;
+  }
+  #itemCount {
+    color: #cfc6dc;
+    padding: 0 4px;
+    font-size: 11px;
+    opacity: 0.88;
+  }
+  #toggleUi {
+    position: fixed;
+    top: 14px;
+    right: 14px;
+    z-index: 11;
+    background: rgba(14, 12, 22, 0.55);
+    backdrop-filter: blur(8px);
+    color: #ccc;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 999px;
+    padding: 5px 11px;
+    font: 11px ui-monospace, Consolas, monospace;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+  }
+  #toggleUi:hover {
+    background: rgba(255, 255, 255, 0.15);
+    color: #fff;
+  }
+  #loading {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    color: #d8c8eb;
+    background: rgba(6, 4, 12, 0.85);
+    z-index: 20;
+  }
+</style>
+</head>
+<body class="dreamy">
+<div id="glow-bg"></div>
+<canvas id="gl"></canvas>
+
+<button id="toggleUi">Sembunyikan UI</button>
+<div id="controls">
+  <button id="addLily">+ Lily</button>
+  <button id="addRose">+ Mawar</button>
+  <button id="addChoco">+ Cokelat</button>
+  <span id="itemCount">17 item</span>
+  <button id="resetExtras" style="display:none;">Reset</button>
+  <span class="sep"></span>
+  <button id="btnChocoMode">Buket Cokelat</button>
+  <button id="btnNoWrap">Tanpa Buket</button>
+  <button id="btnDreamy" class="active">Dreamy</button>
+  <button id="btnReplay">Replay</button>
+</div>
+<div id="loading">merangkai buket…</div>
+
+<script id="app">
+'use strict';
+
+// ======================= settings =======================
+const SETTINGS = {
+  cell: 0.011,     // ukuran satu "piksel" kode. Semakin kecil = semakin padat
+  build: 4.8,      // durasi kupu-kupu menabur buket awal (detik)
+  flight: 1.4,     // durasi terbang partikel sebelum mendarat (detik)
+  spin: 0.22,      // kecepatan rotasi buket (rad/detik)
+  fov: 38 * Math.PI / 180,
+};
+
+const STATE = {
+  dreamy: true,
+  noWrap: false,
+  chocoMode: false,
+  extraItems: [],
+};
+
+const TAU = Math.PI * 2;
+const GOLDEN = Math.PI * (3 - Math.sqrt(5));
+const DOME_CENTER = [0, 0.50, 0];
+
+const PAPER_NECK_Y = -0.62, PAPER_RIM_Y = 0.30;
+const PAPER_STOPS = [0, 0.12, 0.40, 0.75, 1.0], PAPER_RADII = [0.17, 0.36, 0.76, 1.08, 1.26];
+
+const ROSE_CORAL = [[196, 36, 48], [255, 142, 120]], ROSE_PEACH = [[214, 112, 56], [255, 220, 172]];
+const ROSE_LAVENDER = [[108, 58, 156], [222, 188, 248]], ROSE_PINK = [[198, 44, 112], [255, 184, 218]];
+const ROSE_CREAM = [[204, 150, 36], [255, 242, 192]], ROSE_RED = [[150, 10, 30], [240, 70, 80]];
+const ROSE_WHITE = [[190, 170, 150], [255, 252, 244]], ROSE_BURGUNDY = [[96, 12, 40], [196, 60, 100]];
+const ROSE_ORANGE = [[200, 70, 20], [255, 170, 60]], ROSE_LILAC = [[140, 100, 180], [240, 220, 255]];
+const ROSE_BLUE = [[40, 60, 160], [150, 180, 255]], ROSE_YELLOW = [[210, 160, 20], [255, 236, 120]];
+const ROSE_CARAMEL = [[145, 76, 34], [244, 196, 134]];
+
+const LILY_PINK = {
+  deep: [214, 18, 112], mid: [248, 92, 164], pale: [255, 206, 230], white: [255, 250, 252],
+  spot: [132, 0, 62], base: [222, 232, 160], anther: [236, 112, 22], filament: [244, 238, 204],
+};
+const LILY_BLUSH = {
+  deep: [240, 120, 170], mid: [252, 196, 220], pale: [255, 246, 250], white: [255, 255, 255],
+  spot: [200, 60, 120], base: [226, 236, 170], anther: [228, 120, 30], filament: [246, 242, 214],
+};
+const LILY_TIGER = {
+  deep: [226, 70, 10], mid: [252, 150, 30], pale: [255, 220, 120], white: [255, 240, 200],
+  spot: [110, 20, 0], base: [200, 210, 90], anther: [120, 40, 10], filament: [240, 200, 120],
+};
+const LILY_WHITE = {
+  deep: [236, 236, 230], mid: [250, 250, 246], pale: [255, 255, 255], white: [255, 255, 255],
+  spot: [230, 230, 220], base: [210, 226, 150], anther: [220, 120, 30], filament: [240, 240, 210],
+};
+const LILY_PURPLE = {
+  deep: [110, 20, 140], mid: [170, 80, 200], pale: [235, 200, 250], white: [250, 240, 255],
+  spot: [60, 0, 80], base: [200, 220, 150], anther: [240, 150, 40], filament: [240, 230, 220],
+};
+const LILY_RED = {
+  deep: [150, 0, 20], mid: [220, 30, 50], pale: [255, 150, 150], white: [255, 220, 220],
+  spot: [60, 0, 10], base: [200, 210, 120], anther: [60, 30, 20], filament: [240, 200, 180],
+};
+
+// palet khusus cokelat (batang, truffle foil emas/tembaga/rosegold, praline hati)
+const CHOCO_BAR_STYLES = [
+  { wrap: [224, 174, 68], band: [134, 34, 24], text: [255, 240, 198], choco: [74, 40, 22], hi: [126, 76, 44] },   // klasik emas-cokelat
+  { wrap: [194, 26, 42], band: [252, 240, 226], text: [180, 22, 36], choco: [98, 54, 30], hi: [148, 88, 52] },   // merah-krem
+  { wrap: [96, 44, 152], band: [246, 208, 102], text: [255, 248, 228], choco: [104, 58, 32], hi: [154, 94, 56] }, // ungu susu
+  { wrap: [42, 30, 28], band: [232, 182, 76], text: [255, 236, 180], choco: [52, 26, 18], hi: [96, 54, 36] },    // dark choco mewah
+  { wrap: [238, 146, 172], band: [255, 246, 248], text: [176, 52, 92], choco: [232, 134, 162], hi: [255, 192, 212] }, // stroberi pink
+];
+const TRUFFLE_STYLES = [
+  { foilDark: [168, 114, 18], foilLight: [255, 228, 118], cup: [52, 28, 20], sticker: [252, 248, 238] }, // emas Ferrero
+  { foilDark: [182, 126, 28], foilLight: [255, 236, 142], cup: [46, 24, 18], sticker: [252, 248, 238] }, // emas hangat
+  { foilDark: [164, 86, 72], foilLight: [252, 194, 176], cup: [58, 30, 26], sticker: [255, 246, 242] },  // rose gold
+  { foilDark: [130, 62, 26], foilLight: [236, 156, 94], cup: [44, 24, 18], sticker: [252, 244, 232] },   // tembaga karamel
+];
+const PRALINE_STYLES = [
+  { base: [74, 36, 22], hi: [132, 74, 44], drizzle: [252, 238, 208] },   // dark + white drizzle
+  { base: [112, 60, 32], hi: [168, 102, 58], drizzle: [250, 214, 134] }, // milk + caramel drizzle
+  { base: [236, 132, 162], hi: [255, 194, 214], drizzle: [255, 248, 250] }, // ruby/strawberry + cream
+  { base: [242, 226, 198], hi: [255, 250, 236], drizzle: [114, 58, 32] },   // white choco + cocoa drizzle
+];
+
+const THEMES = {
+  stargazer: { lilies: [LILY_PINK, LILY_PINK, LILY_BLUSH], roses: [ROSE_CORAL, ROSE_PEACH, ROSE_LAVENDER, ROSE_PINK, ROSE_CREAM], paper: [[168, 92, 120], [242, 192, 208], [255, 236, 242]], ribbon: [[252, 242, 226], [205, 178, 160]] },
+  sunset: { lilies: [LILY_TIGER, LILY_TIGER, LILY_PINK], roses: [ROSE_RED, ROSE_ORANGE, ROSE_YELLOW, ROSE_CORAL, ROSE_PEACH], paper: [[150, 70, 40], [240, 190, 140], [255, 236, 210]], ribbon: [[255, 230, 170], [200, 150, 80]] },
+  lavender: { lilies: [LILY_PURPLE, LILY_WHITE, LILY_PURPLE], roses: [ROSE_LAVENDER, ROSE_LILAC, ROSE_WHITE, ROSE_BLUE, ROSE_PINK], paper: [[110, 80, 150], [210, 190, 240], [240, 232, 255]], ribbon: [[250, 245, 255], [180, 160, 210]] },
+  white: { lilies: [LILY_WHITE, LILY_WHITE, LILY_BLUSH], roses: [ROSE_WHITE, ROSE_CREAM, ROSE_PEACH, ROSE_WHITE, ROSE_PINK], paper: [[150, 140, 130], [235, 228, 218], [255, 252, 246]], ribbon: [[255, 250, 240], [200, 185, 165]] },
+  red: { lilies: [LILY_RED, LILY_RED, LILY_PINK], roses: [ROSE_RED, ROSE_BURGUNDY, ROSE_PINK, ROSE_RED, ROSE_WHITE], paper: [[60, 10, 20], [160, 30, 50], [220, 90, 110]], ribbon: [[255, 240, 240], [180, 140, 140]] },
+  rainbow: { lilies: [LILY_PINK, LILY_TIGER, LILY_PURPLE], roses: [ROSE_RED, ROSE_ORANGE, ROSE_YELLOW, ROSE_LAVENDER, ROSE_BLUE, ROSE_PINK], paper: [[160, 160, 170], [240, 240, 245], [255, 255, 255]], ribbon: [[255, 255, 255], [190, 190, 200]] },
+};
+const CHOCO_WRAP = {
+  paper: [[68, 38, 24], [156, 104, 72], [238, 202, 154]], // kraft cokelat hangat + tepi emas lembut
+  ribbon: [[250, 214, 138], [166, 116, 48]],             // pita satin emas
+  skirtTint: [188, 128, 86],
+};
+
+const params = new URLSearchParams(location.search);
+const THEME = THEMES[params.get('theme')] || THEMES.stargazer;
+let LILY_VARIANTS = THEME.lilies;
+let ROSE_PALETTES = THEME.roses;
+let [PAPER_DARK, PAPER_LIGHT, PAPER_EDGE] = THEME.paper;
+let [RIBBON_LIGHT, RIBBON_DARK] = THEME.ribbon;
+const SEED = parseInt(params.get('seed')) || 7;
+const CHARSET = " abcdefghijklmnopqrstuvwxyz0123456789()[].:=_-+*/<>,;'\"{}";
+
+// ======================= small math =======================
+const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const mix = (a, b, t) => a + (b - a) * t;
+const mixc = (c1, c2, t) => [mix(c1[0], c2[0], t), mix(c1[1], c2[1], t), mix(c1[2], c2[2], t)];
+const scalec = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+function hash(x, y, z) { const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return h - Math.floor(h); }
+let seedState = 7;
+function rand() { seedState = (seedState * 1664525 + 1013904223) >>> 0; return seedState / 4294967296; }
+function interp(x, xs, ys) {
+  if (x <= xs[0]) return ys[0];
+  for (let i = 1; i < xs.length; i++) if (x <= xs[i]) return mix(ys[i - 1], ys[i], (x - xs[i - 1]) / (xs[i] - xs[i - 1]));
+  return ys[ys.length - 1];
+}
+function frameFrom(axis, roll) {
+  const y = norm(axis);
+  const ref = Math.abs(y[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+  const x = norm(cross(ref, y)), z = cross(x, y);
+  const c = Math.cos(roll), s = Math.sin(roll);
+  return [add(mul(x, c), mul(z, s)), y, sub(mul(z, c), mul(x, s))];
+}
+const toWorld = (F, o, p) => [
+  o[0] + F[0][0] * p[0] + F[1][0] * p[1] + F[2][0] * p[2],
+  o[1] + F[0][1] * p[0] + F[1][1] * p[1] + F[2][1] * p[2],
+  o[2] + F[0][2] * p[0] + F[1][2] * p[1] + F[2][2] * p[2],
+];
+
+// ======================= point storage =======================
+class Points {
+  constructor(cap) {
+    this.n = 0; this.cap = cap;
+    this.pos = new Float32Array(cap * 3); this.nrm = new Float32Array(cap * 3);
+    this.col = new Uint8Array(cap * 4); this.meta = new Float32Array(cap * 2);
+  }
+  grow() {
+    const cap = this.cap * 2;
+    const g = (old, k, T) => { const a = new T(cap * k); a.set(old); return a; };
+    this.pos = g(this.pos, 3, Float32Array); this.nrm = g(this.nrm, 3, Float32Array);
+    this.col = g(this.col, 4, Uint8Array); this.meta = g(this.meta, 2, Float32Array);
+    this.cap = cap;
+  }
+  add(p, n, c, glyph, spawnSec, kind) {
+    if (this.n >= this.cap) this.grow();
+    const i = this.n++;
+    this.pos[i * 3] = p[0]; this.pos[i * 3 + 1] = p[1]; this.pos[i * 3 + 2] = p[2];
+    this.nrm[i * 3] = n[0]; this.nrm[i * 3 + 1] = n[1]; this.nrm[i * 3 + 2] = n[2];
+    this.col[i * 4] = clamp(c[0], 0, 255); this.col[i * 4 + 1] = clamp(c[1], 0, 255);
+    this.col[i * 4 + 2] = clamp(c[2], 0, 255); this.col[i * 4 + 3] = glyph;
+    this.meta[i * 2] = spawnSec; this.meta[i * 2 + 1] = kind;
+  }
+}
+
+const buildOrder = (p) => clamp((p[1] + 1.45) / 3.0, 0, 1) * 0.84 + hash(p[0], p[1], p[2]) * 0.16;
+
+function sheet(P, f, nS, nUof, colorAt, text, kind, sRange, uRange, keep, spawnOverride = -1) {
+  const [s0, s1] = sRange || [0, 1], [u0, u1] = uRange || [-1, 1];
+  const ds = (s1 - s0) * 1e-3, du = (u1 - u0) * 1e-3;
+  let lastN = [0, 1, 0];
+  for (let i = 0; i < nS; i++) {
+    const s = nS > 1 ? s0 + (s1 - s0) * i / (nS - 1) : (s0 + s1) / 2;
+    const nU = Math.max(1, nUof(s) | 0);
+    const sgS = s + ds <= s1 ? 1 : -1;
+    for (let j = 0; j < nU; j++) {
+      const u = nU > 1 ? u0 + (u1 - u0) * j / (nU - 1) : (u0 + u1) / 2;
+      const sgU = u + du <= u1 ? 1 : -1;
+      const p = f(s, u);
+      if (keep && !keep(p)) continue;
+      const ps = f(s + sgS * ds, u), pu = f(s, u + sgU * du);
+      let n = cross(mul(sub(ps, p), sgS), mul(sub(pu, p), sgU));
+      const len = Math.hypot(n[0], n[1], n[2]);
+      n = len > 1e-12 ? [n[0] / len, n[1] / len, n[2] / len] : lastN;
+      lastN = n;
+      const glyph = CHARSET.indexOf(text[(j + i * 3) % text.length]);
+      let spawnSec = 0;
+      if (!kind) {
+        spawnSec = spawnOverride >= 0
+          ? spawnOverride + hash(p[0] * 3.1, p[1] * 2.7, p[2] * 4.3) * 0.35
+          : buildOrder(p) * SETTINGS.build;
+      }
+      P.add(p, n, colorAt(s, u, p, i, j), glyph < 0 ? 0 : glyph, spawnSec, kind);
+    }
+  }
+}
+
+// ======================= geometry: wrap & ribbon =======================
+function insidePaper(p) {
+  if (STATE.noWrap) return true;
+  const q = (p[1] - PAPER_NECK_Y) / (PAPER_RIM_Y - PAPER_NECK_Y);
+  if (q >= 1) return true;
+  if (q < 0) return false;
+  return Math.hypot(p[0], p[2]) < interp(q, PAPER_STOPS, PAPER_RADII) * 0.96;
+}
+
+function buildPaper(P, cell) {
+  const layers = [
+    { corners: 5, turn: 0.00, gap: 0.00, top: PAPER_RIM_Y, peak: 0.34, tone: 0.00 },
+    { corners: 6, turn: 0.37, gap: -0.07, top: PAPER_RIM_Y + 0.12, peak: 0.24, tone: 0.07 },
+    { corners: 7, turn: 0.71, gap: -0.14, top: PAPER_RIM_Y + 0.06, peak: 0.18, tone: -0.06 },
+  ];
+  const stops = PAPER_STOPS, radii = PAPER_RADII, neckY = PAPER_NECK_Y;
+  layers.forEach((L, li) => {
+    const radiusAt = (q, a) => {
+      const fold = Math.sin(a * L.corners * 3 + 1.4 * li) + 0.5 * Math.sin(a * L.corners * 5 + 2.0);
+      let r = interp(q, stops, radii) + L.gap * smoothstep(0.2, 0.8, q);
+      r *= 1 + 0.045 * fold * smoothstep(0.02, 0.35, q);
+      return r;
+    };
+    const wedgeAt = (a) => Math.abs((((a / TAU * L.corners + L.turn) % 1) + 1) % 1 * 2 - 1);
+    const f = (q, a) => {
+      const wedge = wedgeAt(a);
+      const r = radiusAt(q, a) * (1 - 0.06 * wedge * q * q);
+      const y = neckY + q * (L.top - neckY + L.peak * Math.pow(wedge, 1.6));
+      return [r * Math.cos(a), y, r * Math.sin(a)];
+    };
+    const colorAt = (q, a) => {
+      const fold = Math.sin(a * L.corners * 3 + 1.4 * li);
+      const tone = 0.62 + 0.08 * fold + 0.26 * smoothstep(0.3, 1.0, q)
+        - 0.30 * Math.exp(-Math.pow((q - 0.10) / 0.07, 2)) + L.tone + 0.10 * (wedgeAt(a) - 0.5);
+      let c = mixc(PAPER_DARK, PAPER_LIGHT, clamp(tone, 0, 1));
+      return mixc(c, PAPER_EDGE, 0.75 * smoothstep(0.965, 0.99, q));
+    };
+    const slant = Math.hypot(L.top - neckY + L.peak * 0.5, radii[4] - radii[0]);
+    sheet(P, f, Math.ceil(slant / cell), (q) => Math.ceil(TAU * radiusAt(q, 0.3) / cell), colorAt, 'paper.wrap()', 0, [0, 1], [0, TAU]);
+  });
+}
+
+function buildSkirt(P, cell, tint) {
+  const f = (q, a) => {
+    const r = (0.15 + 0.52 * Math.sin(q * 2.5)) * (1 + 0.10 * Math.sin(a * 7 + 1.0) * q + 0.05 * Math.sin(a * 3));
+    const y = -0.70 - 0.60 * q - 0.05 * Math.sin(a * 7 + 1.0) * q;
+    return [r * Math.cos(a), y, r * Math.sin(a)];
+  };
+  const colorAt = (q, a) => {
+    const tone = 0.6 + 0.22 * Math.sin(q * 3.0) + 0.08 * Math.sin(a * 7 + 1.0);
+    return mixc(mixc(PAPER_DARK, PAPER_LIGHT, clamp(tone, 0, 1)), tint, 0.3);
+  };
+  sheet(P, f, Math.ceil(0.9 / cell), (q) => Math.ceil(TAU * (0.15 + 0.52 * Math.sin(q * 2.5)) / cell), colorAt, 'paper.wrap()', 0, [0, 1], [0, TAU]);
+}
+
+function buildRibbon(P, cell) {
+  const knot = [0, -0.66, 0.19];
+  const cream = (t) => mixc(RIBBON_DARK, RIBBON_LIGHT, clamp(t, 0, 1));
+  sheet(P, (q, a) => [0.195 * Math.cos(a), -0.75 + 0.17 * q, 0.195 * Math.sin(a)],
+    Math.ceil(0.17 / cell), () => Math.ceil(TAU * 0.195 / cell),
+    (q, a) => cream(0.6 + 0.3 * Math.sin(a * 2 + 1)), '[ribbon]', 0, [0, 1], [0, TAU]);
+  const ex = [1, 0, 0], ezp = norm([0, -0.30, 0.95]), nPlane = norm(cross(ezp, ex));
+  for (const side of [-1, 1]) {
+    const loop = (t, v) => {
+      const T = t * TAU, open = (1 - Math.cos(T)) / 2;
+      const w = 0.17 * (0.7 + 0.3 * Math.sin(T / 2) ** 2);
+      let p = add(knot, add(mul(ex, side * 0.27 * (1 - Math.cos(T))), mul(ezp, 0.13 * Math.sin(T))));
+      p = add(p, mul(nPlane, 0.10 * open + v * w / 2));
+      return p;
+    };
+    sheet(P, loop, Math.ceil(1.2 / cell), () => Math.ceil(0.17 / cell),
+      (t, v) => cream(0.75 + 0.2 * Math.cos(t * TAU) - 0.15 * Math.abs(v)), '[ribbon]', 0, [0, 1], [-1, 1]);
+    const tail = (t, v) => {
+      const dir = norm([side * 0.25 + 0.15 * Math.sin(t * 5), -1, -0.25 * t]);
+      const across = norm(cross(dir, [0, 0, 1]));
+      const base = add(knot, [side * (0.06 + 0.14 * t) + 0.03 * Math.sin(t * 4), -0.06 - 0.52 * t, 0.02 - 0.10 * t * t]);
+      return add(base, mul(across, v * 0.058 * (1 - 0.35 * Math.pow(t, 6))));
+    };
+    sheet(P, tail, Math.ceil(0.55 / cell), () => Math.ceil(0.12 / cell),
+      (t, v) => cream(0.7 - 0.25 * t + 0.1 * Math.sin(t * 9)), '[ribbon]', 0, [0, 1], [-1, 1]);
+  }
+  sheet(P, (s, u) => { const a = Math.PI * s, b = TAU * u; return add(knot, [0.07 * Math.sin(a) * Math.cos(b), 0.055 * Math.cos(a), 0.05 * Math.sin(a) * Math.sin(b)]); },
+    Math.ceil(0.2 / cell), () => Math.ceil(0.4 / cell), (s, u) => cream(0.5 + 0.3 * Math.cos(u * TAU)), '[ribbon]', 0, [0, 1], [0, 1]);
+}
+
+// ======================= geometry: open stems (mode Tanpa Buket) =======================
+function buildOpenStem(P, cell, origin, isSkewer, spawnOverride = -1) {
+  const h1 = hash(origin[0] * 4.1, origin[1] * 2.3, origin[2] * 5.7);
+  const h2 = hash(origin[2] * 3.9, origin[0] * 6.1, origin[1] * 1.9);
+  const p0 = origin;
+  // melengkung alami seperti bunga lepas tanpa pembungkus kertas
+  const p2 = [
+    origin[0] * 0.34 + (h1 - 0.5) * 0.24,
+    -0.88 - h2 * 0.34,
+    origin[2] * 0.34 + (h2 - 0.5) * 0.24,
+  ];
+  const p1 = [
+    origin[0] * 0.62 + (h2 - 0.5) * 0.22,
+    mix(origin[1], p2[1], 0.45),
+    origin[2] * 0.62 + (h1 - 0.5) * 0.22,
+  ];
+  const curve = (t) => {
+    const mt = 1 - t;
+    return [
+      mt * mt * p0[0] + 2 * mt * t * p1[0] + t * t * p2[0],
+      mt * mt * p0[1] + 2 * mt * t * p1[1] + t * t * p2[1],
+      mt * mt * p0[2] + 2 * mt * t * p1[2] + t * t * p2[2],
+    ];
+  };
+  const r = isSkewer ? 0.015 : 0.022;
+  const f = (t, a) => {
+    const c = curve(t);
+    return [c[0] + r * Math.cos(a), c[1], c[2] + r * Math.sin(a)];
+  };
+  const len = Math.hypot(p0[0] - p2[0], p0[1] - p2[1], p0[2] - p2[2]);
+  const colorAt = (t) => isSkewer
+    ? mixc([214, 174, 118], [156, 116, 68], t) // tusuk kayu natural untuk cokelat
+    : mixc([54, 128, 62], [24, 72, 36], t);    // tangkai hijau segar untuk bunga
+  sheet(P, f, Math.ceil(len / (cell * 1.1)), () => 6, colorAt, 'stem()', 0, [0, 1], [0, TAU], null, spawnOverride);
+
+  // tambahkan 1-2 helai daun ramping di sepanjang tangkai bunga saat Tanpa Buket
+  if (!isSkewer && h1 > 0.25) {
+    const tLeaf = 0.36 + h2 * 0.26;
+    const lp = curve(tLeaf);
+    const out = norm([origin[0] + (h1 - 0.5) * 0.4, 0.35 + h2 * 0.25, origin[2] + (h2 - 0.5) * 0.4]);
+    buildLeaf(P, cell, lp, out, 0.36 + h1 * 0.14, 0.068 + h2 * 0.02, spawnOverride);
+  }
+}
+
+// ======================= geometry: flowers & leaves =======================
+function makeCurve(phi0, phi1, pw, L) {
+  const N = 64, r = [0], h = [0], ph = [phi0];
+  let R = 0, H = 0;
+  for (let i = 1; i <= N; i++) {
+    const sm = phi0 + (phi1 - phi0) * Math.pow((i - 0.5) / N, pw);
+    R += Math.sin(sm) / N; H += Math.cos(sm) / N;
+    r.push(R * L); h.push(H * L); ph.push(phi0 + (phi1 - phi0) * Math.pow(i / N, pw));
+  }
+  return (s) => {
+    const x = clamp(s, 0, 1) * N, i = Math.min(N - 1, Math.floor(x)), f = x - i;
+    return [mix(r[i], r[i + 1], f), mix(h[i], h[i + 1], f), mix(ph[i], ph[i + 1], f)];
+  };
+}
+
+function buildLily(P, cell, origin, axis, roll, LILY, spawnOverride = -1) {
+  const F = frameFrom(axis, roll);
+  const L = 0.60, Wmax = 0.125;
+  const curves = [makeCurve(0.42, 2.15, 1.35, L), makeCurve(0.36, 1.95, 1.35, L * 0.94)];
+  for (let j = 0; j < 6; j++) {
+    const whorl = j % 2, theta = j * TAU / 6, curve = curves[whorl];
+    const width = (s) => Wmax * (1 - 0.08 * whorl) * Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(clamp(s, 0, 1), 0.8))), 0.7);
+    const f = (s, u) => {
+      const [r, h, phi] = curve(s), w = width(s);
+      const cup = 0.45 * w * (1 - u * u) * (1 - 0.5 * s);
+      const ruffle = 0.018 * Math.sin(s * 28 + j * 2.0) * u * u * smoothstep(0.3, 1, s);
+      const off = cup + ruffle;
+      const rr = r - Math.cos(phi) * off, hh = h + Math.sin(phi) * off;
+      const ct = Math.cos(theta), st = Math.sin(theta);
+      return toWorld(F, origin, [rr * ct - u * w * st, hh, rr * st + u * w * ct]);
+    };
+    const colorAt = (s, u) => {
+      const au = Math.abs(u);
+      let c = mixc(LILY.deep, LILY.mid, smoothstep(0.15, 0.75, s));
+      c = mixc(c, LILY.pale, 0.9 * smoothstep(0.45, 0.95, au));
+      c = mixc(c, LILY.white, 0.5 * smoothstep(0.8, 1.0, s));
+      c = mixc(c, LILY.base, 1 - smoothstep(0.05, 0.2, s));
+      const spot = hash(Math.floor(s * 30) + j * 7, Math.floor(u * 8), j) < 0.11 && s > 0.1 && s < 0.62 && au < 0.65;
+      if (spot) c = mixc(c, LILY.spot, 0.85);
+      if (hash(Math.floor(s * 60), Math.floor(u * 20), j + 3) < 0.02) c = mixc(c, [255, 255, 255], 0.7);
+      return c;
+    };
+    sheet(P, f, Math.ceil(L / cell), (s) => Math.ceil(2 * width(s) / cell) + 1, colorAt, 'lily().bloom()', 0, [0, 1], [-1, 1], insidePaper, spawnOverride);
+  }
+  for (let k = 0; k < 6; k++) {
+    const az = k * TAU / 6 + TAU / 12, ca = Math.cos(az), sa = Math.sin(az);
+    const along = (t) => [(0.03 + 0.30 * t) * ca, 0.05 + 0.27 * t - 0.09 * t * t, (0.03 + 0.30 * t) * sa];
+    const side = [-sa, 0, ca];
+    sheet(P, (t, v) => toWorld(F, origin, add(along(t), mul(side, v * 0.009))), Math.ceil(0.38 / cell), () => 2,
+      () => mixc(LILY.filament, LILY.base, 0.3), 'lily().bloom()', 0, [0, 1], [-1, 1], insidePaper, spawnOverride);
+    const tip = along(1), up = [0, 1, 0];
+    sheet(P, (s, u) => {
+      const a = Math.PI * s, b = TAU * u;
+      const local = add(tip, add(mul(side, 0.045 * Math.cos(a)), add(mul(up, 0.014 * Math.sin(a) * Math.cos(b)), mul([ca, 0, sa], 0.014 * Math.sin(a) * Math.sin(b)))));
+      return toWorld(F, origin, local);
+    }, Math.ceil(0.1 / cell) + 2, () => Math.ceil(0.09 / cell) + 2,
+      (s) => mixc(LILY.anther, [120, 40, 10], 0.5 * smoothstep(0.7, 1, Math.abs(Math.cos(Math.PI * s)))), 'lily().bloom()', 0, [0, 1], [0, 1], insidePaper, spawnOverride);
+  }
+  const pist = (t) => [0.02 * Math.sin(t * 2.5), 0.05 + 0.37 * t, 0.015 * t];
+  sheet(P, (t, v) => toWorld(F, origin, add(pist(t), [v * 0.011, 0, 0])), Math.ceil(0.4 / cell), () => 2,
+    () => mixc(LILY.base, LILY.filament, 0.5), 'lily().bloom()', 0, [0, 1], [-1, 1], insidePaper, spawnOverride);
+  const ptip = pist(1);
+  sheet(P, (s, u) => { const a = Math.PI * s, b = TAU * u; return toWorld(F, origin, add(ptip, [0.026 * Math.sin(a) * Math.cos(b), 0.02 * Math.cos(a), 0.026 * Math.sin(a) * Math.sin(b)])); },
+    Math.ceil(0.07 / cell) + 2, () => Math.ceil(0.16 / cell) + 2, () => [170, 90, 110], 'lily().bloom()', 0, [0, 1], [0, 1], insidePaper, spawnOverride);
+}
+
+function buildRose(P, cell, origin, axis, roll, palette, size, spawnOverride = -1) {
+  const F = frameFrom(axis, roll);
+  const [dark, light] = palette, petals = 17;
+  for (let k = 0; k < petals; k++) {
+    const q = k / (petals - 1);
+    const reach = size * (0.95 + 0.22 * q), span = 1.35 - 0.50 * q;
+    const lean = (3 + 62 * Math.pow(q, 1.15)) * Math.PI / 180;
+    const nS = Math.max(6, Math.ceil(0.75 * reach / cell));
+    const nU = Math.max(6, Math.ceil(2 * span * size * (0.25 + 0.75 * q) / cell));
+    const f = (s, u) => {
+      const curl = 0.55 * q * smoothstep(0.62, 1.0, s);
+      const edge = 1.0 - 0.20 * Math.pow(Math.abs(u), 2.6);
+      let radius = 0.035 + 0.11 * q + reach * s * edge * Math.sin(lean) * (0.80 + 0.11 * curl);
+      radius += 0.03 * u * (1 - 0.4 * q);
+      const height = reach * s * edge * Math.cos(lean) * (1.0 - 0.12 * q) - 0.09 * curl - 0.06 * (1 - q);
+      const angle = GOLDEN * k + u * span;
+      return toWorld(F, origin, [radius * Math.cos(angle), height, radius * Math.sin(angle)]);
+    };
+    const colorAt = (s, u, p) => {
+      const tone = smoothstep(0.62, 1.0, s) * (0.85 + 0.15 * q) + 0.08 * Math.sin(k * 2.1);
+      const d = sub(p, origin), along = dot(d, F[1]);
+      const rN = Math.hypot(d[0] - F[1][0] * along, d[1] - F[1][1] * along, d[2] - F[1][2] * along) / size;
+      return scalec(mixc(dark, light, clamp(tone, 0, 1)), 1.0 - 0.28 * smoothstep(0.70, 1.22, rN));
+    };
+    sheet(P, f, nS, () => nU, colorAt, 'rose().bloom()', 0, [0.25, 1], [-1, 1], insidePaper, spawnOverride);
+  }
+}
+
+function buildLeaf(P, cell, origin, dir, len, wid, spawnOverride = -1) {
+  const F = frameFrom(dir, 0);
+  const up = norm(sub([0, 1, 0], mul(F[1], F[1][1])));
+  const width = (s) => wid * Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(clamp(s, 0, 1), 0.75))), 0.8);
+  const f = (s, u) => {
+    const w = width(s);
+    const lift = 0.35 * w * Math.abs(u) - 0.30 * s * s * len;
+    const side = norm(cross(F[1], up));
+    return add(origin, add(mul(F[1], s * len), add(mul(side, u * w), mul(up, lift))));
+  };
+  const colorAt = (s, u) => {
+    let c = mixc([36, 104, 52], [124, 190, 84], clamp(0.25 + 0.5 * s + 0.2 * Math.abs(u), 0, 1));
+    if (Math.abs(u) < 0.07) c = scalec(c, 1.25);
+    return c;
+  };
+  sheet(P, f, Math.ceil(len / cell), (s) => Math.ceil(2 * width(s) / cell) + 1, colorAt, 'leaf()', 0, [0, 1], [-1, 1], insidePaper, spawnOverride);
+}
+
+// ======================= geometry: chocolate bouquet items =======================
+// 1. Truffle bulat berlapis foil emas kerut + cup kertas cokelat (gaya Ferrero)
+function buildTruffle(P, cell, origin, axis, roll, style, spawnOverride = -1) {
+  const F = frameFrom(axis, roll);
+  const R = 0.135;
+  // bola foil bertekstur kerut
+  const foil = (s, u) => {
+    const a = Math.PI * s, b = TAU * u;
+    const crinkle = 1.0 + 0.045 * Math.sin(a * 11 + b * 7) * Math.cos(a * 6 - b * 9)
+      + 0.025 * (hash(Math.floor(s * 24), Math.floor(u * 28), 3.1) - 0.5);
+    const rr = R * crinkle;
+    return toWorld(F, origin, [rr * Math.sin(a) * Math.cos(b), 0.11 + rr * Math.cos(a), rr * Math.sin(a) * Math.sin(b)]);
+  };
+  const foilColor = (s, u) => {
+    const a = Math.PI * s, b = TAU * u;
+    // stiker oval kecil khas di puncak truffle
+    if (a < 0.42 && Math.abs(Math.sin(b)) < 0.72) {
+      return a > 0.34 ? style.foilDark : style.sticker;
+    }
+    const facet = 0.5 + 0.5 * Math.sin(a * 14 + b * 8) * Math.cos(a * 7 - b * 11);
+    const glint = hash(Math.floor(s * 34), Math.floor(u * 38), 7.3) > 0.90 ? 0.35 : 0.0;
+    return mixc(style.foilDark, style.foilLight, clamp(0.32 + 0.62 * facet + glint, 0, 1));
+  };
+  sheet(P, foil, Math.ceil(Math.PI * R / cell), (s) => Math.max(6, Math.ceil(TAU * R * Math.sin(Math.PI * s) / cell)),
+    foilColor, 'truffle()', 0, [0.03, 0.97], [0, 1], insidePaper, spawnOverride);
+
+  // cup kertas bergerigi warna cokelat tua di bawah bola truffle
+  const cup = (q, a) => {
+    const r = (0.095 + 0.068 * q) * (1 + 0.045 * Math.sin(a * 26));
+    const y = -0.02 + 0.125 * q;
+    return toWorld(F, origin, [r * Math.cos(a), y, r * Math.sin(a)]);
+  };
+  const cupColor = (q, a) => {
+    const pleat = 0.5 + 0.5 * Math.sin(a * 26);
+    let c = mixc(style.cup, [104, 62, 42], 0.35 * pleat + 0.25 * q);
+    if (q > 0.88) c = mixc(c, [222, 178, 92], 0.65); // garis tepi emas tipis
+    return c;
+  };
+  sheet(P, cup, Math.ceil(0.15 / cell), () => Math.ceil(TAU * 0.14 / cell),
+    cupColor, 'sweet()', 0, [0, 1], [0, TAU], insidePaper, spawnOverride);
+}
+
+// 2. Cokelat batang dengan kemasan + potongan blok cokelat terbuka di bagian atas
+function buildChocoBar(P, cell, origin, axis, roll, style, spawnOverride = -1) {
+  const F = frameFrom(axis, roll);
+  const L = 0.56, W = 0.125, T = 0.028;
+
+  const blockColor = (s, u) => {
+    if (s < 0.70) {
+      // kemasan foil/kertas mengkilap dengan pita label di tengah
+      const inBand = s > 0.22 && s < 0.52;
+      const inStripe = Math.abs(u) < 0.18 && s > 0.28 && s < 0.46;
+      const crimp = s < 0.07 ? 0.25 * Math.sin(u * 40) : 0;
+      let c = inBand ? style.band : style.wrap;
+      if (inStripe) c = mixc(c, style.text, 0.75);
+      if (s > 0.66) c = [232, 232, 238]; // tepi sobekan foil perak
+      return scalec(c, 0.88 + 0.18 * Math.cos(u * 1.4) + crimp * 0.2);
+    }
+    // bagian atas: potongan blok cokelat kotak-kotak terbuka (2x2 kotak)
+    const bs = (s - 0.70) / 0.30;
+    const gx = Math.abs(((u + 1.0) * 1.0) % 1.0 - 0.5) * 2.0; // 2 kolom
+    const gy = Math.abs((bs * 2.0) % 1.0 - 0.5) * 2.0;         // 2 baris
+    const bevel = Math.max(gx, gy);
+    const groove = smoothstep(0.76, 0.96, bevel);
+    return mixc(style.hi, style.choco, 0.35 + 0.65 * groove);
+  };
+
+  // sisi depan dan belakang
+  for (const side of [1, -1]) {
+    const face = (s, u) => {
+      let z = side * T;
+      let x = u * W;
+      if (s < 0.07) z *= 0.28 + 0.72 * (s / 0.07); // ujung kemasan terjepit
+      if (s >= 0.70) {
+        const bs = (s - 0.70) / 0.30;
+        const gx = Math.abs(((u + 1.0) * 1.0) % 1.0 - 0.5) * 2.0;
+        const gy = Math.abs((bs * 2.0) % 1.0 - 0.5) * 2.0;
+        const recess = smoothstep(0.74, 0.98, Math.max(gx, gy));
+        z = side * (T * 0.94 - 0.008 * recess);
+        x *= 0.94;
+      }
+      return toWorld(F, origin, [x, s * L, z]);
+    };
+    sheet(P, face, Math.ceil(L / cell), () => Math.ceil((2 * W) / cell),
+      blockColor, 'choco.bar()', 0, [0, 1], [-1, 1], insidePaper, spawnOverride);
+  }
+  // sisi kiri & kanan
+  for (const side of [1, -1]) {
+    const edge = (s, u) => {
+      const wScale = s >= 0.70 ? 0.94 : 1.0;
+      const zScale = s < 0.07 ? 0.35 : 0.94;
+      return toWorld(F, origin, [side * W * wScale, s * L, u * T * zScale]);
+    };
+    sheet(P, edge, Math.ceil(L / cell), () => Math.max(3, Math.ceil((2 * T) / cell)),
+      (s) => s >= 0.70 ? style.choco : scalec(style.wrap, 0.82), 'choco.bar()', 0, [0, 1], [-1, 1], insidePaper, spawnOverride);
+  }
+  // puncak atas blok cokelat
+  sheet(P, (s, u) => toWorld(F, origin, [u * W * 0.94, L, s * T * 0.90]),
+    Math.max(3, Math.ceil((2 * T) / cell)), () => Math.ceil((2 * W) / cell),
+    () => style.hi, 'choco.bar()', 0, [-1, 1], [-1, 1], insidePaper, spawnOverride);
+}
+
+// 3. Praline cokelat bentuk hati dengan garis drizzle krim
+function buildPralineHeart(P, cell, origin, axis, roll, style, spawnOverride = -1) {
+  const F = frameFrom(axis, roll);
+  const scale = 0.0095;
+  for (const side of [1, -1]) {
+    const f = (r, t) => {
+      const st = Math.sin(t);
+      const hx = 16 * st * st * st * scale * r;
+      const hy = (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * scale * r;
+      const hz = side * 0.056 * Math.sqrt(Math.max(0.02, 1 - r * r * 0.96));
+      return toWorld(F, origin, [hx, 0.16 + hy, hz]);
+    };
+    const colorAt = (r, t) => {
+      const st = Math.sin(t);
+      const hx = 16 * st * st * st * scale * r;
+      const hy = (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * scale * r;
+      const stripe = Math.sin((hx * 1.15 + hy) * 58);
+      if (side > 0 && stripe > 0.84 && r < 0.92) return style.drizzle;
+      return mixc(style.hi, style.base, clamp(r * 0.85, 0, 1));
+    };
+    sheet(P, f, Math.ceil(0.16 / cell), (r) => Math.max(8, Math.ceil(TAU * 0.16 * r / cell)),
+      colorAt, 'sweet()', 0, [0.06, 1], [0, TAU], insidePaper, spawnOverride);
+  }
+}
+
+// ======================= butterfly =======================
+function buildButterfly(P, cell) {
+  const fore = [[0.02, 0.03], [0.10, 0.04], [0.18, 0.13], [0.22, 0.25], [0.20, 0.37], [0.13, 0.43], [0.03, 0.41], [-0.04, 0.32], [-0.06, 0.18], [-0.03, 0.06]];
+  const hind = [[-0.03, 0.03], [-0.04, 0.11], [-0.07, 0.21], [-0.13, 0.28], [-0.20, 0.26], [-0.24, 0.18], [-0.21, 0.09], [-0.15, 0.03], [-0.08, 0.02]];
+  const spots = [[0.16, 0.31], [0.11, 0.39], [0.03, 0.38], [-0.12, 0.24]];
+  const inPoly = (x, z, poly) => {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [xi, zi] = poly[i], [xj, zj] = poly[j];
+      if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside;
+    }
+    return inside;
+  };
+  const distPoly = (x, z, poly) => {
+    let best = 1e9;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [ax, az] = poly[j], [bx, bz] = poly[i];
+      const t = clamp(((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2), 0, 1);
+      best = Math.min(best, Math.hypot(x - (ax + t * (bx - ax)), z - (az + t * (bz - az))));
+    }
+    return best;
+  };
+  const text = 'fly()';
+  // warna sayap: biru morpho di mode bunga, kupu-kupu emas-amber di mode buket cokelat
+  const wingDark = STATE.chocoMode ? [184, 108, 22] : [22, 72, 198];
+  const wingLight = STATE.chocoMode ? [255, 224, 124] : [92, 178, 255];
+  const wingEdge = STATE.chocoMode ? [38, 18, 12] : [10, 14, 36];
+
+  for (const side of [1, -1]) {
+    const kind = side > 0 ? 3 : 2;
+    for (const poly of [fore, hind]) {
+      let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+      for (const [x, z] of poly) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+      const nx = Math.ceil((x1 - x0) / cell), nz = Math.ceil((z1 - z0) / cell);
+      for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) {
+        const x = x0 + i * cell, z = z0 + j * cell;
+        if (!inPoly(x, z, poly)) continue;
+        const d = distPoly(x, z, poly);
+        let c = mixc(wingDark, wingLight, 0.85 * smoothstep(0.40, 0.04, z) + 0.15 * hash(i, j, side));
+        c = mixc(c, wingEdge, smoothstep(0.045, 0.012, d));
+        for (const [sx, sz] of spots) if (Math.hypot(x - sx, z - sz) < 0.02) c = [255, 246, 232];
+        P.add([x, 0.02 * z * z, side * z], [0, 1, 0], c, CHARSET.indexOf(text[(i + j * 3) % text.length]), 0, kind);
+      }
+    }
+  }
+  const body = (s, u) => { const a = Math.PI * s, b = TAU * u; return [0.12 * Math.cos(a), 0.024 * Math.sin(a) * Math.cos(b), 0.024 * Math.sin(a) * Math.sin(b)]; };
+  sheet(P, body, Math.ceil(0.38 / cell), () => Math.ceil(0.15 / cell) + 2,
+    (s) => mixc([52, 36, 30], [110, 82, 60], 0.5 + 0.5 * Math.sin(s * 40)), text, 1, [0, 1], [0, 1]);
+  sheet(P, (s, u) => { const a = Math.PI * s, b = TAU * u; return [0.13 + 0.03 * Math.cos(a), 0.03 * Math.sin(a) * Math.cos(b), 0.03 * Math.sin(a) * Math.sin(b)]; },
+    Math.ceil(0.1 / cell), () => Math.ceil(0.19 / cell), () => [40, 28, 24], text, 1, [0, 1], [0, 1]);
+  for (const side of [1, -1]) {
+    sheet(P, (t, v) => [0.14 + 0.13 * t, 0.01 + 0.07 * t + v * 0.004, side * (0.01 + 0.07 * t)], Math.ceil(0.16 / cell), () => 1,
+      () => [60, 44, 36], text, 1, [0, 1], [-1, 1]);
+  }
+}
+
+// ======================= scene assembly =======================
+function buildBouquet(P, cell) {
+  seedState = SEED;
+
+  // pilih palet kertas & pita sesuai mode
+  if (STATE.chocoMode) {
+    [PAPER_DARK, PAPER_LIGHT, PAPER_EDGE] = CHOCO_WRAP.paper;
+    [RIBBON_LIGHT, RIBBON_DARK] = CHOCO_WRAP.ribbon;
+  } else {
+    [PAPER_DARK, PAPER_LIGHT, PAPER_EDGE] = THEME.paper;
+    [RIBBON_LIGHT, RIBBON_DARK] = THEME.ribbon;
+  }
+
+  if (!STATE.noWrap) {
+    buildPaper(P, cell);
+    buildSkirt(P, cell, STATE.chocoMode ? CHOCO_WRAP.skirtTint : [250, 160, 186]);
+    buildRibbon(P, cell);
+    // dasar dedaunan hanya muncul saat ada pembungkus buket (supaya mode Tanpa Buket bersih & lapang)
+    sheet(P, (s, u) => { const a = Math.PI * s, b = TAU * u; return add(DOME_CENTER, [0.78 * Math.sin(a) * Math.cos(b), 0.78 * Math.cos(a), 0.78 * Math.sin(a) * Math.sin(b)]); },
+      Math.ceil(1.45 / cell), (s) => Math.ceil(TAU * 0.78 * Math.sin(Math.PI * s) / cell) + 1,
+      (s, u) => STATE.chocoMode
+        ? mixc([42, 24, 16], [88, 56, 36], hash(Math.floor(s * 40), Math.floor(u * 60), 1) * 0.6 + 0.2 * s)
+        : mixc([20, 56, 30], [58, 108, 48], hash(Math.floor(s * 40), Math.floor(u * 60), 1) * 0.6 + 0.2 * s),
+      'leaf()', 0, [0, 0.62], [0, 1], insidePaper);
+  }
+
+  const spread = STATE.noWrap ? 1.14 : 1.0;
+
+  if (STATE.chocoMode) {
+    // ---- RANGKAIAN BUKET COKELAT ----
+    // 1. Puncak tengah: cokelat batang klasik + 2 praline hati
+    const centerBarOrigin = add(DOME_CENTER, [0, 0.78, -0.05]);
+    if (STATE.noWrap) buildOpenStem(P, cell, centerBarOrigin, true);
+    buildChocoBar(P, cell, centerBarOrigin, norm([0.04, 1.0, 0.08]), 0.15, CHOCO_BAR_STYLES[0]);
+
+    // 2. Lingkar dalam: 6 cokelat batang berdiri melingkar seperti kipas buket cokelat
+    for (let i = 0; i < 6; i++) {
+      const az = 0.25 + i * TAU / 6 + (rand() - 0.5) * 0.12;
+      const el = 0.76 + (rand() - 0.5) * 0.10;
+      const dir = [Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)];
+      const origin = add(DOME_CENTER, mul(dir, 0.76 * spread));
+      if (STATE.noWrap) buildOpenStem(P, cell, origin, true);
+      buildChocoBar(P, cell, origin, norm(add(dir, [0, 0.45, 0])), az + Math.PI * 0.5, CHOCO_BAR_STYLES[(i + 1) % CHOCO_BAR_STYLES.length]);
+    }
+
+    // 3. Lingkar tengah: 10 truffle foil emas (Ferrero style)
+    for (let i = 0; i < 10; i++) {
+      const az = 0.55 + i * TAU / 10 + (rand() - 0.5) * 0.12;
+      const el = 0.44 + (rand() - 0.5) * 0.14;
+      const dir = [Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)];
+      const origin = add(DOME_CENTER, mul(dir, 0.96 * spread));
+      if (STATE.noWrap) buildOpenStem(P, cell, origin, true);
+      buildTruffle(P, cell, origin, dir, rand() * TAU, TRUFFLE_STYLES[i % TRUFFLE_STYLES.length]);
+    }
+
+    // 4. Lingkar luar: selang-seling praline hati & mawar karamel/krem pemanis
+    const chocoRoses = [ROSE_CREAM, ROSE_CARAMEL, ROSE_BURGUNDY, ROSE_WHITE];
+    for (let i = 0; i < 8; i++) {
+      const az = 0.15 + i * TAU / 8 + (rand() - 0.5) * 0.12;
+      const el = 0.24 + (rand() - 0.5) * 0.08;
+      const dir = [Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)];
+      const origin = add(DOME_CENTER, mul(dir, 0.98 * spread));
+      const isHeart = i % 2 === 0;
+      if (STATE.noWrap) buildOpenStem(P, cell, origin, isHeart);
+      if (isHeart) {
+        buildPralineHeart(P, cell, origin, norm(add(dir, [0, 0.35, 0])), az + Math.PI * 0.5, PRALINE_STYLES[(i >> 1) % PRALINE_STYLES.length]);
+      } else {
+        buildRose(P, cell, origin, dir, rand() * TAU, chocoRoses[(i >> 1) % chocoRoses.length], 0.31);
+      }
+    }
+  } else {
+    // ---- RANGKAIAN BUKET BUNGA ----
+    const flowers = [{ dir: norm([0.05, 1, 0.08]), kind: 'lily' }];
+    const ring = (count, elevation, start, firstKind) => {
+      for (let i = 0; i < count; i++) {
+        const az = start + i * TAU / count + (rand() - 0.5) * 0.15;
+        const el = elevation + (rand() - 0.5) * 0.12;
+        flowers.push({
+          dir: [Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)],
+          kind: (i % 2 === 0) === firstKind ? 'lily' : 'rose',
+        });
+      }
+    };
+    ring(6, 0.95, 0.3, true);
+    ring(10, STATE.noWrap ? 0.44 : 0.36, 0.9, false);
+
+    flowers.forEach((fl, i) => {
+      const baseR = fl.kind === 'lily' ? 1.0 : 0.90;
+      const origin = add(DOME_CENTER, mul(fl.dir, baseR * spread));
+      if (STATE.noWrap) buildOpenStem(P, cell, origin, false);
+      if (fl.kind === 'lily') {
+        const axis = norm(add(fl.dir, mul([rand() - 0.5, rand() - 0.5, rand() - 0.5], 0.25)));
+        buildLily(P, cell, origin, axis, rand() * TAU, LILY_VARIANTS[i % LILY_VARIANTS.length]);
+      } else {
+        buildRose(P, cell, origin, fl.dir, rand() * TAU, ROSE_PALETTES[i % ROSE_PALETTES.length], 0.38);
+      }
+    });
+  }
+
+  // daun pemanis di tepi (lebih sedikit & tipis di mode buket cokelat / tanpa buket)
+  if (!STATE.noWrap) {
+    const leafCount = STATE.chocoMode ? 8 : 13;
+    for (let i = 0; i < leafCount; i++) {
+      const az = i * TAU / leafCount + rand() * 0.3, el = 0.10 + rand() * 0.12;
+      const dir = [Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)];
+      const tilt = norm(add(dir, [0, 0.55 + rand() * 0.3, 0]));
+      buildLeaf(P, cell, add(DOME_CENTER, mul(dir, 0.92)), tilt, 0.45 + rand() * 0.15, 0.08 + rand() * 0.03);
+    }
+  }
+
+  // item tambahan dari tombol + Lily / + Mawar / + Cokelat
+  STATE.extraItems.forEach((ef) => {
+    const origin = STATE.noWrap ? add(DOME_CENTER, mul(sub(ef.origin, DOME_CENTER), 1.08)) : ef.origin;
+    const isChoco = ef.kind === 'bar' || ef.kind === 'truffle' || ef.kind === 'heart';
+    if (STATE.noWrap) buildOpenStem(P, cell, origin, isChoco, ef.spawnSec);
+    if (ef.kind === 'lily') {
+      buildLily(P, cell, origin, ef.axis, ef.roll, LILY_VARIANTS[ef.variantIdx % LILY_VARIANTS.length], ef.spawnSec);
+    } else if (ef.kind === 'rose') {
+      buildRose(P, cell, origin, ef.axis, ef.roll, ROSE_PALETTES[ef.variantIdx % ROSE_PALETTES.length], ef.size, ef.spawnSec);
+    } else if (ef.kind === 'bar') {
+      buildChocoBar(P, cell, origin, ef.axis, ef.roll, CHOCO_BAR_STYLES[ef.variantIdx % CHOCO_BAR_STYLES.length], ef.spawnSec);
+    } else if (ef.kind === 'truffle') {
+      buildTruffle(P, cell, origin, ef.axis, ef.roll, TRUFFLE_STYLES[ef.variantIdx % TRUFFLE_STYLES.length], ef.spawnSec);
+    } else if (ef.kind === 'heart') {
+      buildPralineHeart(P, cell, origin, ef.axis, ef.roll, PRALINE_STYLES[ef.variantIdx % PRALINE_STYLES.length], ef.spawnSec);
+    }
+  });
+
+  buildButterfly(P, cell);
+}
+
+// lapisan bloom 3D + partikel bokeh melayang untuk efek Dreamy
+function buildDreamyLayer(mainP) {
+  const D = new Points(12000);
+  const stride = Math.max(12, Math.floor(mainP.n / 6500));
+  for (let i = 0; i < mainP.n; i += stride) {
+    D.add(
+      [mainP.pos[i * 3], mainP.pos[i * 3 + 1], mainP.pos[i * 3 + 2]],
+      [mainP.nrm[i * 3], mainP.nrm[i * 3 + 1], mainP.nrm[i * 3 + 2]],
+      [mainP.col[i * 4], mainP.col[i * 4 + 1], mainP.col[i * 4 + 2]],
+      mainP.col[i * 4 + 3],
+      mainP.meta[i * 2],
+      mainP.meta[i * 2 + 1]
+    );
+  }
+
+  const palette = STATE.chocoMode
+    ? [[255, 224, 146], [255, 194, 132], [255, 244, 210], [238, 166, 118], [255, 232, 184]]
+    : [[255, 200, 235], [210, 175, 255], [255, 236, 190], [165, 215, 255], [255, 248, 255]];
+
+  let s = 918273;
+  const r01 = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  for (let i = 0; i < 280; i++) {
+    const angle = r01() * TAU;
+    const radius = 0.75 + Math.pow(r01(), 0.75) * 2.55;
+    const y0 = -1.6 + r01() * 3.8;
+    const speed = 0.10 + r01() * 0.22;
+    const phase = r01() * TAU;
+    const sizeScale = 0.7 + Math.pow(r01(), 2.2) * 2.8;
+    const col = palette[i % palette.length];
+    D.add([angle, y0, radius], [speed, phase, sizeScale], col, 0, 0.8 + r01() * 2.2, 4);
+  }
+  return D;
+}
+
+// ======================= butterfly flight =======================
+function pathPos(t) {
+  const k = clamp(t / SETTINGS.build, 0, 1), e = k * k * (3 - 2 * k);
+  const p = [mix(-1.9, 1.25, e), mix(-1.0, 1.65, e), mix(0.6, 0.6, e)];
+  p[1] += 0.9 * Math.sin(Math.PI * e);
+  p[0] += 0.25 * Math.sin(e * 12) * (1 - e);
+  return p;
+}
+function butterflyPose(t) {
+  const hover = smoothstep(SETTINGS.build * 0.9, SETTINGS.build * 1.15, t);
+  let pos = pathPos(t);
+  pos = add(pos, mul([0.10 * Math.sin(0.8 * t), 0.07 * Math.sin(1.7 * t), 0.04 * Math.sin(1.1 * t)], hover));
+  let fwd = norm(sub(pathPos(Math.min(t + 0.05, SETTINGS.build)), pathPos(Math.max(t - 0.05, 0))));
+  fwd = norm(mixc(fwd, [-0.85, 0.15, 0.5], hover));
+  fwd[1] += 0.25; fwd = norm(fwd);
+  const right = norm(cross(fwd, [0, 1, 0])), up = cross(right, fwd);
+  const flap = mix(0.75 * Math.sin(t * 15), 0.55 * Math.sin(t * 7.5), hover);
+  return { pos, rot: new Float32Array([fwd[0], fwd[1], fwd[2], up[0], up[1], up[2], right[0], right[1], right[2]]), flap };
+}
+
+// ======================= camera =======================
+const CAMERA_KEYS = [
+  [0.0, 7.6, 0, -0.42, 0, 0.16],
+  [6.0, 7.6, 0, -0.42, 0, 0.16],
+  [8.2, 2.1, 0, 0.95, 0.55, 0.38],
+  [12.2, 1.8, 0.05, 0.98, 0.55, 0.34],
+  [14.2, 7.6, 0, -0.42, 0, 0.16],
+];
+function cameraAt(t) {
+  let tl = t;
+  if (t >= 14.2) { const phase = (t - 14.2) % 24; tl = phase < 14 ? 14.2 : 6 + (phase - 14); }
+  let a = CAMERA_KEYS[0], b = CAMERA_KEYS[CAMERA_KEYS.length - 1];
+  for (let i = 0; i < CAMERA_KEYS.length - 1; i++) if (tl >= CAMERA_KEYS[i][0] && tl <= CAMERA_KEYS[i + 1][0]) { a = CAMERA_KEYS[i]; b = CAMERA_KEYS[i + 1]; break; }
+  const k = a === b ? 0 : smoothstep(a[0], b[0], tl);
+  return { dist: mix(a[1], b[1], k), target: [mix(a[2], b[2], k), mix(a[3], b[3], k), mix(a[4], b[4], k)], elev: mix(a[5], b[5], k) };
+}
+function perspective(fov, aspect, near, far) {
+  const f = 1 / Math.tan(fov / 2), nf = 1 / (near - far);
+  return new Float32Array([f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0]);
+}
+function lookAt(eye, target, up) {
+  const z = norm(sub(eye, target)), x = norm(cross(up, z)), y = cross(z, x);
+  return new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, eye), -dot(y, eye), -dot(z, eye), 1]);
+}
+
+// ======================= shaders =======================
+const VERT = `
+precision highp float;
+attribute vec3 aPos; attribute vec3 aNrm; attribute vec4 aCol; attribute vec2 aMeta;
+uniform mat4 uProj, uView; uniform mat3 uSpin, uFlyRot; uniform vec3 uFlyPos, uLight, uDreamTint;
+uniform float uFlap, uTime, uBuild, uFlight, uCell, uPxPerUnit, uMaxPt, uDreamy, uPass;
+varying vec3 vColor; varying float vGlyph, vFlight, vSize, vKind, vAlpha;
+
+float hash1(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+vec3 hash3(vec3 p) { return vec3(hash1(p), hash1(p + 17.3), hash1(p + 41.9)); }
+vec3 pathPos(float t) {
+  float k = clamp(t / uBuild, 0.0, 1.0), e = k * k * (3.0 - 2.0 * k);
+  vec3 p = mix(vec3(-1.9, -1.0, 0.6), vec3(1.25, 1.65, 0.6), e);
+  p.y += 0.9 * sin(3.14159265 * e);
+  p.x += 0.25 * sin(e * 12.0) * (1.0 - e);
+  return p;
+}
+
+void main() {
+  float kind = aMeta.y, fly = 0.0;
+  vKind = kind;
+  vAlpha = 1.0;
+
+  if (kind > 3.5) {
+    float angle = aPos.x + uTime * (0.08 + aNrm.x * 0.22);
+    float ySpan = 3.8;
+    float y = mod(aPos.y + uTime * aNrm.x + 1.6, ySpan) - 1.6;
+    float rad = aPos.z + 0.16 * sin(uTime * 0.7 + aNrm.y);
+    vec3 pos = vec3(
+      cos(angle) * rad + 0.12 * sin(uTime * 0.9 + aNrm.y),
+      y,
+      sin(angle) * rad + 0.12 * cos(uTime * 0.8 + aNrm.y)
+    );
+    vec4 mv = uView * vec4(pos, 1.0);
+    gl_Position = uProj * mv;
+    float depth = max(0.35, -mv.z);
+    float twinkle = 0.45 + 0.55 * sin(uTime * aMeta.x + aNrm.y * 2.0);
+    float fadeY = smoothstep(-1.6, -0.9, y) * smoothstep(2.2, 1.5, y);
+    gl_PointSize = clamp((0.036 * aNrm.z * uPxPerUnit) / depth, 3.0, uMaxPt);
+    vColor = aCol.rgb / 255.0;
+    vGlyph = 0.0;
+    vFlight = 0.0;
+    vSize = gl_PointSize;
+    vAlpha = twinkle * fadeY * 0.65;
+    return;
+  }
+
+  vec3 pos, nrm;
+  if (kind < 0.5) {
+    pos = uSpin * aPos; nrm = uSpin * aNrm;
+    float t0 = aMeta.x;
+    if (uTime < t0) {
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      gl_PointSize = 0.0;
+      vColor = vec3(0.0); vGlyph = 0.0; vFlight = 1.0; vSize = 0.0; vAlpha = 0.0;
+      return;
+    }
+    float p = clamp((uTime - t0) / uFlight, 0.0, 1.0);
+    if (p < 1.0) {
+      vec3 h = hash3(aPos * 37.0);
+      vec3 emitOrigin = t0 <= uBuild ? pathPos(t0) : pathPos(uBuild);
+      vec3 start = emitOrigin + (h - 0.5) * vec3(0.5, 0.35, 0.5);
+      float e = 1.0 - pow(1.0 - p, 3.0);
+      vec3 arc = (h - 0.5) * 1.6 * p * (1.0 - p) + vec3(0.0, -0.7, 0.0) * p * (1.0 - p);
+      pos = mix(start, pos, e) + arc;
+      fly = 1.0 - p;
+    }
+  } else {
+    vec3 p = aPos, n = aNrm;
+    if (kind > 1.5) {
+      float side = kind > 2.5 ? 1.0 : -1.0;
+      float ang = side * uFlap;
+      float c = cos(ang), s = sin(ang);
+      p = vec3(p.x, p.y * c + p.z * s, -p.y * s + p.z * c);
+      n = vec3(n.x, n.y * c + n.z * s, -n.y * s + n.z * c);
+    }
+    pos = uFlyPos + uFlyRot * p;
+    nrm = uFlyRot * n;
+  }
+
+  vec4 mv = uView * vec4(pos, 1.0);
+  gl_Position = uProj * mv;
+  float depth = max(0.25, -mv.z);
+  float ptMul = uPass > 0.5 ? 6.2 : (1.75 + 0.18 * uDreamy);
+  float pt = uCell * ptMul * uPxPerUnit / depth;
+  gl_PointSize = clamp(pt, uPass > 0.5 ? 6.0 : 1.5, uMaxPt);
+
+  vec3 N = normalize(nrm);
+  float ndl = abs(dot(N, normalize(uLight)));
+  float shade = 0.42 + 0.50 * ndl + 0.12 * max(0.0, N.y);
+  vec3 baseCol = aCol.rgb / 255.0;
+  vec3 lit = baseCol * shade;
+
+  if (uDreamy > 0.5) {
+    float rim = pow(1.0 - abs(dot(N, normalize(-mv.xyz))), 1.8);
+    lit = lit * 1.06 + uDreamTint * (0.36 + 0.65 * rim);
+  }
+  lit = mix(lit, vec3(1.0, 0.96, 0.88), fly * (0.45 + 0.25 * uDreamy));
+
+  vColor = lit;
+  vGlyph = aCol.a;
+  vFlight = fly;
+  vSize = gl_PointSize;
+  vAlpha = uPass > 0.5 ? (0.10 + 0.14 * fly) : 1.0;
+}
+`;
+
+const FRAG = `
+precision highp float;
+uniform sampler2D uAtlas;
+uniform float uDreamy, uPass;
+uniform vec3 uDreamTint;
+varying vec3 vColor; varying float vGlyph, vFlight, vSize, vKind, vAlpha;
+
+void main() {
+  if (uPass > 0.5) {
+    vec2 p = gl_PointCoord - 0.5;
+    float d = length(p) * 2.0;
+    if (d > 1.0) discard;
+    float glow = exp(-d * d * (vKind > 3.5 ? 3.2 : 4.2)) * (1.0 - d * d);
+    if (vKind > 3.5) {
+      float core = smoothstep(0.45, 0.0, d) * 0.55;
+      glow = clamp(glow + core, 0.0, 1.0);
+    }
+    gl_FragColor = vec4(vColor, glow * vAlpha);
+    return;
+  }
+
+  float idx = floor(vGlyph + 0.5);
+  float col = mod(idx, 8.0);
+  float row = floor(idx / 8.0);
+  vec2 uv = (vec2(col, row) + gl_PointCoord) / 8.0;
+  float glyphA = texture2D(uAtlas, uv).a;
+  float dotA = smoothstep(0.5, 0.16, length(gl_PointCoord - 0.5));
+  float blend = smoothstep(3.0, 8.5, vSize);
+  float alpha = mix(dotA * 0.92, glyphA, blend);
+  if (alpha < 0.18) discard;
+  vec3 c = vColor * (1.0 + vFlight * 0.35);
+  if (uDreamy > 0.5) {
+    c += uDreamTint * 0.45 * smoothstep(0.5, 0.1, length(gl_PointCoord - 0.5));
+  }
+  gl_FragColor = vec4(c, 1.0);
+}
+`;
+
+// ======================= WebGL setup =======================
+const canvas = document.getElementById('gl');
+const loading = document.getElementById('loading');
+const gl = canvas.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: false });
+if (!gl) {
+  loading.textContent = 'WebGL tidak didukung di browser ini.';
+  throw new Error('WebGL not supported');
+}
+
+function compile(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+
+const prog = gl.createProgram();
+gl.attachShader(prog, compile(gl.VERTEX_SHADER, VERT));
+gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FRAG));
+gl.linkProgram(prog);
+if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+gl.useProgram(prog);
+
+function createGlyphAtlas() {
+  const size = 512, cell = size / 8;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, size, size);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 46px ui-monospace, Consolas, "Cascadia Mono", "Courier New", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (let i = 0; i < CHARSET.length; i++) {
+    const col = i % 8, row = Math.floor(i / 8);
+    ctx.fillText(CHARSET[i], col * cell + cell * 0.5, row * cell + cell * 0.54);
+  }
+  const tex = gl.createTexture();
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return tex;
+}
+createGlyphAtlas();
+
+const loc = {
+  aPos: gl.getAttribLocation(prog, 'aPos'),
+  aNrm: gl.getAttribLocation(prog, 'aNrm'),
+  aCol: gl.getAttribLocation(prog, 'aCol'),
+  aMeta: gl.getAttribLocation(prog, 'aMeta'),
+  uProj: gl.getUniformLocation(prog, 'uProj'),
+  uView: gl.getUniformLocation(prog, 'uView'),
+  uSpin: gl.getUniformLocation(prog, 'uSpin'),
+  uFlyRot: gl.getUniformLocation(prog, 'uFlyRot'),
+  uFlyPos: gl.getUniformLocation(prog, 'uFlyPos'),
+  uLight: gl.getUniformLocation(prog, 'uLight'),
+  uDreamTint: gl.getUniformLocation(prog, 'uDreamTint'),
+  uFlap: gl.getUniformLocation(prog, 'uFlap'),
+  uTime: gl.getUniformLocation(prog, 'uTime'),
+  uBuild: gl.getUniformLocation(prog, 'uBuild'),
+  uFlight: gl.getUniformLocation(prog, 'uFlight'),
+  uCell: gl.getUniformLocation(prog, 'uCell'),
+  uPxPerUnit: gl.getUniformLocation(prog, 'uPxPerUnit'),
+  uMaxPt: gl.getUniformLocation(prog, 'uMaxPt'),
+  uDreamy: gl.getUniformLocation(prog, 'uDreamy'),
+  uPass: gl.getUniformLocation(prog, 'uPass'),
+  uAtlas: gl.getUniformLocation(prog, 'uAtlas'),
+};
+
+function createMeshBuffers() {
+  return {
+    pos: gl.createBuffer(),
+    nrm: gl.createBuffer(),
+    col: gl.createBuffer(),
+    meta: gl.createBuffer(),
+    count: 0,
+  };
+}
+function uploadMesh(mesh, P) {
+  mesh.count = P.n;
+  gl.bindBuffer(gl.ARRAY_BUFFER, mesh.pos);
+  gl.bufferData(gl.ARRAY_BUFFER, P.pos.subarray(0, P.n * 3), gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, mesh.nrm);
+  gl.bufferData(gl.ARRAY_BUFFER, P.nrm.subarray(0, P.n * 3), gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, mesh.col);
+  gl.bufferData(gl.ARRAY_BUFFER, P.col.subarray(0, P.n * 4), gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, mesh.meta);
+  gl.bufferData(gl.ARRAY_BUFFER, P.meta.subarray(0, P.n * 2), gl.STATIC_DRAW);
+}
+function bindMesh(mesh) {
+  gl.bindBuffer(gl.ARRAY_BUFFER, mesh.pos);
+  gl.enableVertexAttribArray(loc.aPos);
+  gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, 0, 0);
+
+  gl.bindBuffer(gl.ARRAY_BUFFER, mesh.nrm);
+  gl.enableVertexAttribArray(loc.aNrm);
+  gl.vertexAttribPointer(loc.aNrm, 3, gl.FLOAT, false, 0, 0);
+
+  gl.bindBuffer(gl.ARRAY_BUFFER, mesh.col);
+  gl.enableVertexAttribArray(loc.aCol);
+  gl.vertexAttribPointer(loc.aCol, 4, gl.UNSIGNED_BYTE, false, 0, 0);
+
+  gl.bindBuffer(gl.ARRAY_BUFFER, mesh.meta);
+  gl.enableVertexAttribArray(loc.aMeta);
+  gl.vertexAttribPointer(loc.aMeta, 2, gl.FLOAT, false, 0, 0);
+}
+
+const mainMesh = createMeshBuffers();
+const dreamyMesh = createMeshBuffers();
+
+function rebuildScene() {
+  const P = new Points(240000);
+  buildBouquet(P, SETTINGS.cell);
+  uploadMesh(mainMesh, P);
+
+  const D = buildDreamyLayer(P);
+  uploadMesh(dreamyMesh, D);
+  updateCounter();
+}
+
+// ======================= UI & fitur =======================
+let startTime = performance.now();
+let currentSimTime = 0;
+let chocoCycle = 0;
+
+const elCount = document.getElementById('itemCount');
+const btnResetExtras = document.getElementById('resetExtras');
+const btnChocoMode = document.getElementById('btnChocoMode');
+const btnNoWrap = document.getElementById('btnNoWrap');
+const btnDreamy = document.getElementById('btnDreamy');
+const btnReplay = document.getElementById('btnReplay');
+const controls = document.getElementById('controls');
+const toggleUi = document.getElementById('toggleUi');
+
+function updateCounter() {
+  const baseCount = STATE.chocoMode ? 25 : 17;
+  const total = baseCount + STATE.extraItems.length;
+  elCount.textContent = `${total} item`;
+  btnResetExtras.style.display = STATE.extraItems.length > 0 ? '' : 'none';
+}
+
+function addExtraItem(requestedKind) {
+  const idx = STATE.extraItems.length;
+  let kind = requestedKind;
+  if (requestedKind === 'choco') {
+    const types = ['truffle', 'bar', 'heart'];
+    kind = types[chocoCycle++ % types.length];
+  }
+  const az = idx * GOLDEN + 0.65;
+  const layer = Math.floor(idx / 7);
+  const el = 0.28 + ((idx * 0.37) % 0.90);
+  const dir = [Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)];
+  const baseRad = kind === 'bar' ? 0.86 : (kind === 'lily' ? 1.08 : 1.0);
+  const rad = baseRad + layer * 0.14 + (idx % 3) * 0.05;
+  const origin = add(DOME_CENTER, mul(dir, rad));
+  const jitter = [(Math.random() - 0.5) * 0.22, (Math.random() - 0.5) * 0.16, (Math.random() - 0.5) * 0.22];
+  const axis = kind === 'bar' ? norm(add(dir, [0, 0.45, 0])) : norm(add(dir, jitter));
+  STATE.extraItems.push({
+    kind,
+    origin,
+    axis,
+    roll: kind === 'bar' || kind === 'heart' ? az + Math.PI * 0.5 : Math.random() * TAU,
+    variantIdx: idx + Math.floor(Math.random() * 5),
+    size: 0.34 + Math.random() * 0.08,
+    spawnSec: Math.max(currentSimTime, SETTINGS.build + 0.05),
+  });
+  rebuildScene();
+}
+
+document.getElementById('addLily').addEventListener('click', () => addExtraItem('lily'));
+document.getElementById('addRose').addEventListener('click', () => addExtraItem('rose'));
+document.getElementById('addChoco').addEventListener('click', () => addExtraItem('choco'));
+
+btnResetExtras.addEventListener('click', () => {
+  STATE.extraItems = [];
+  rebuildScene();
+});
+
+btnChocoMode.addEventListener('click', () => {
+  STATE.chocoMode = !STATE.chocoMode;
+  btnChocoMode.classList.toggle('choco-active', STATE.chocoMode);
+  document.body.classList.toggle('choco-mode', STATE.chocoMode);
+  rebuildScene();
+});
+
+btnNoWrap.addEventListener('click', () => {
+  STATE.noWrap = !STATE.noWrap;
+  btnNoWrap.classList.toggle('active', STATE.noWrap);
+  rebuildScene();
+});
+
+btnDreamy.addEventListener('click', () => {
+  STATE.dreamy = !STATE.dreamy;
+  btnDreamy.classList.toggle('active', STATE.dreamy);
+  document.body.classList.toggle('dreamy', STATE.dreamy);
+});
+
+function replayAll() {
+  STATE.extraItems.forEach((ef) => { ef.spawnSec = -1; });
+  rebuildScene();
+  startTime = performance.now();
+}
+btnReplay.addEventListener('click', replayAll);
+
+toggleUi.addEventListener('click', () => {
+  const hidden = controls.classList.toggle('hidden');
+  toggleUi.textContent = hidden ? 'Tampilkan UI' : 'Sembunyikan UI';
+});
+
+// ======================= interaction =======================
+let userYaw = 0, userPitch = 0, userZoom = 1;
+let dragging = false, lastX = 0, lastY = 0;
+let smoothNoWrapOffset = 0;
+
+canvas.addEventListener('pointerdown', (e) => {
+  dragging = true;
+  lastX = e.clientX;
+  lastY = e.clientY;
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!dragging) return;
+  userYaw -= (e.clientX - lastX) * 0.007;
+  userPitch = clamp(userPitch + (e.clientY - lastY) * 0.005, -0.8, 1.1);
+  lastX = e.clientX;
+  lastY = e.clientY;
+});
+canvas.addEventListener('pointerup', () => { dragging = false; });
+canvas.addEventListener('pointercancel', () => { dragging = false; });
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  userZoom = clamp(userZoom * Math.exp(e.deltaY * 0.001), 0.35, 2.2);
+}, { passive: false });
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'r' || e.key === 'R') replayAll();
+});
+
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.max(1, Math.floor(window.innerWidth * dpr));
+  canvas.height = Math.max(1, Math.floor(window.innerHeight * dpr));
+  gl.viewport(0, 0, canvas.width, canvas.height);
+}
+window.addEventListener('resize', resize);
+resize();
+
+const maxPt = Math.min(64, gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE)[1] || 64);
+gl.enable(gl.DEPTH_TEST);
+
+function render(now) {
+  requestAnimationFrame(render);
+  if (!mainMesh.count) return;
+
+  const t = (now - startTime) * 0.001;
+  currentSimTime = t;
+
+  const cam = cameraAt(t);
+  smoothNoWrapOffset += ((STATE.noWrap ? 0.50 : 0.0) - smoothNoWrapOffset) * 0.08;
+  const target = [cam.target[0], cam.target[1] + smoothNoWrapOffset, cam.target[2]];
+  const dist = clamp(cam.dist * userZoom * (STATE.noWrap ? 0.90 : 1.0), 1.2, 16.0);
+  const elev = clamp(cam.elev + userPitch, -0.8, 1.35);
+  const eye = [
+    target[0] + dist * Math.cos(elev) * Math.sin(userYaw),
+    target[1] + dist * Math.sin(elev),
+    target[2] + dist * Math.cos(elev) * Math.cos(userYaw),
+  ];
+
+  const spinAng = t * SETTINGS.spin;
+  const cs = Math.cos(spinAng), sn = Math.sin(spinAng);
+  const spinMat = new Float32Array([cs, 0, -sn, 0, 1, 0, sn, 0, cs]);
+  const fly = butterflyPose(t);
+
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+  gl.uniformMatrix4fv(loc.uProj, false, perspective(SETTINGS.fov, canvas.width / canvas.height, 0.1, 50));
+  gl.uniformMatrix4fv(loc.uView, false, lookAt(eye, target, [0, 1, 0]));
+  gl.uniformMatrix3fv(loc.uSpin, false, spinMat);
+  gl.uniformMatrix3fv(loc.uFlyRot, false, fly.rot);
+  gl.uniform3fv(loc.uFlyPos, fly.pos);
+  gl.uniform3f(loc.uLight, 0.55, 0.85, 0.65);
+  if (STATE.chocoMode) {
+    gl.uniform3f(loc.uDreamTint, 0.22, 0.13, 0.05);
+  } else {
+    gl.uniform3f(loc.uDreamTint, 0.16, 0.09, 0.22);
+  }
+  gl.uniform1f(loc.uFlap, fly.flap);
+  gl.uniform1f(loc.uTime, t);
+  gl.uniform1f(loc.uBuild, SETTINGS.build);
+  gl.uniform1f(loc.uFlight, SETTINGS.flight);
+  gl.uniform1f(loc.uCell, SETTINGS.cell);
+  gl.uniform1f(loc.uPxPerUnit, canvas.height * 0.5 / Math.tan(SETTINGS.fov / 2));
+  gl.uniform1f(loc.uMaxPt, maxPt);
+  gl.uniform1f(loc.uDreamy, STATE.dreamy ? 1.0 : 0.0);
+  gl.uniform1i(loc.uAtlas, 0);
+
+  // Pass 1: objek utama (solid)
+  gl.disable(gl.BLEND);
+  gl.depthMask(true);
+  gl.depthFunc(gl.LESS);
+  gl.uniform1f(loc.uPass, 0.0);
+  bindMesh(mainMesh);
+  gl.drawArrays(gl.POINTS, 0, mainMesh.count);
+
+  // Pass 2: efek Dreamy (bloom lembut + partikel bokeh melayang)
+  if (STATE.dreamy && dreamyMesh.count > 0) {
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+    gl.depthMask(false);
+    gl.depthFunc(gl.LEQUAL);
+    gl.uniform1f(loc.uPass, 1.0);
+    bindMesh(dreamyMesh);
+    gl.drawArrays(gl.POINTS, 0, dreamyMesh.count);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+  }
+}
+
+setTimeout(() => {
+  rebuildScene();
+  loading.style.display = 'none';
+  startTime = performance.now();
+  requestAnimationFrame(render);
+}, 20);
+</script>
+</body>
+</html>
